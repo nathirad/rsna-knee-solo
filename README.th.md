@@ -2,7 +2,7 @@
 
 # RSNA Knee Abnormality Detection: งานส่วนของเรา
 
-โค้ดและบันทึกการทดลองของเราในการแข่ง Kaggle [RSNA Knee Abnormality Detection](https://www.kaggle.com/competitions/rsna-knee-abnormality-detection) ช่วง 4–10 ตุลาคม 2026 (ทีม Misa-Amane, บัญชี Kaggle `natchapon600176`)
+โค้ดและบันทึกการทดลองของเราในการแข่ง Kaggle [RSNA Knee Abnormality Detection](https://www.kaggle.com/competitions/rsna-knee-abnormality-detection) ช่วง 4–10 ตุลาคม 2026 (บัญชี Kaggle `natchapon600176`)
 
 โจทย์: รับ MRI เข่าหนึ่งเคส (หลาย series) แล้วให้ความน่าจะเป็นของ 12 findings วัดด้วย macro AUC เทียบกับ label ของผู้เชี่ยวชาญ ส่งเป็น notebook ที่รันไม่เกิน 9 ชั่วโมงโดยไม่ต่ออินเทอร์เน็ต
 

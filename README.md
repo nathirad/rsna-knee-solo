@@ -1,8 +1,4 @@
 <p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="RSNA Knee MRI: 12 knee findings from one MRI study, our part of the work. Kaggle 2026, rank 880 of 6,629." />
-</p>
-
-<p align="center">
   <img alt="Kaggle RSNA 2026" src="https://img.shields.io/badge/Kaggle-RSNA%20Knee%202026-22d3ee?style=flat-square&labelColor=0b1224" />
   <img alt="Final rank" src="https://img.shields.io/badge/final%20rank-880%20of%206%2C629-a78bfa?style=flat-square&labelColor=0b1224" />
   <img alt="Metric" src="https://img.shields.io/badge/metric-macro%20AUC-22d3ee?style=flat-square&labelColor=0b1224" />
@@ -12,7 +8,7 @@
 
 > ภาษาไทย: [README.th.md](README.th.md)
 
-Code and experiment notes from the Kaggle competition [RSNA Knee Abnormality Detection](https://www.kaggle.com/competitions/rsna-knee-abnormality-detection), worked on 4–10 October 2026 by team Misa-Amane (Kaggle account `natchapon600176`). Final rank: **880 of 6,629**.
+Code and experiment notes from the Kaggle competition [RSNA Knee Abnormality Detection](https://www.kaggle.com/competitions/rsna-knee-abnormality-detection), worked on 4–10 October 2026 (Kaggle account `natchapon600176`). Final rank: **880 of 6,629**.
 
 ## The task
 
