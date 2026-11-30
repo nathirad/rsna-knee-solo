@@ -1,120 +1,174 @@
-# RSNA Knee Abnormality Detection: งานส่วนของเรา
+<p align="center">
+  <img src="docs/assets/banner.svg" width="100%" alt="RSNA Knee MRI: 12 knee findings from one MRI study, our part of the work. Kaggle 2026, rank 880 of 6,629." />
+</p>
 
-โค้ดและบันทึกการทดลองของเราในการแข่ง Kaggle [RSNA Knee Abnormality Detection](https://www.kaggle.com/competitions/rsna-knee-abnormality-detection) ช่วง 4–10 ตุลาคม 2026 (ทีม Misa-Amane, บัญชี Kaggle `natchapon600176`)
+<p align="center">
+  <img alt="Kaggle RSNA 2026" src="https://img.shields.io/badge/Kaggle-RSNA%20Knee%202026-22d3ee?style=flat-square&labelColor=0b1224" />
+  <img alt="Final rank" src="https://img.shields.io/badge/final%20rank-880%20of%206%2C629-a78bfa?style=flat-square&labelColor=0b1224" />
+  <img alt="Metric" src="https://img.shields.io/badge/metric-macro%20AUC-22d3ee?style=flat-square&labelColor=0b1224" />
+</p>
 
-โจทย์: รับ MRI เข่าหนึ่งเคส (หลาย series) แล้วให้ความน่าจะเป็นของ 12 findings วัดด้วย macro AUC เทียบกับ label ของผู้เชี่ยวชาญ ส่งเป็น notebook ที่รันไม่เกิน 9 ชั่วโมงโดยไม่ต่ออินเทอร์เน็ต
+# RSNA Knee Abnormality Detection: our part of the work
 
-## ผลบน public leaderboard
+> ภาษาไทย: [README.th.md](README.th.md)
 
-| วันที่ | สิ่งที่ส่ง | คะแนน |
-|---|---|---|
-| 6 ต.ค. | stack สาธารณะ + 2.5D reader 5 fold (เราเทรน fold 3, 4 เพิ่มเอง) | 0.944 |
-| 9 ต.ค. | เหมือนบรรทัดบน แต่ Effusion/Synovitis ของ reader มาจากโมเดลเก่าของเรา | 0.944 |
-| 9 ต.ค. | เหมือนบรรทัดแรก แต่หัวของ reader เทรนใหม่ด้วย label ที่ปรับแล้ว | 0.944 |
-| 10 ต.ค. | โมเดล CoAtNet สาธารณะตัวเดียว ไม่แก้อะไร | 0.949 |
-| 10 ต.ค. | โมเดลนั้น + reader ของเราที่น้ำหนัก 0.30 | 0.949 |
+Code and experiment notes from the Kaggle competition [RSNA Knee Abnormality Detection](https://www.kaggle.com/competitions/rsna-knee-abnormality-detection), worked on 4–10 October 2026 by team Misa-Amane (Kaggle account `natchapon600176`). Final rank: **880 of 6,629**.
 
-คะแนน 0.949 มาจากโมเดลสาธารณะของคนอื่น ไม่ใช่โมเดลที่เราเทรนเอง ส่วนที่เป็นงานของเราคือทุกอย่างที่อธิบายด้านล่าง ซึ่งจนถึงตอนนี้ยังไม่ได้ทำให้คะแนนบน leaderboard ขยับเกินฐานที่ใช้
+## The task
 
-## สิ่งที่เราทำ
+- **Input:** one knee MRI study, made of several series (sagittal, coronal and axial) with 20–45 slices each.
+- **Output:** the probability of 12 findings: ACL, MCL, medial and lateral meniscus, medial, lateral and patellofemoral OA, effusion, synovitis, Baker's cyst, contusion and fracture.
+- **Score:** macro AUC over the 12 findings, against labels from expert readers.
+- **Rules:** a notebook that finishes in 9 hours with the internet off.
+- **The catch:** the training set has 4,407 studies, but only **58** of them have expert labels for all 12 findings. Every training study comes with a free-text radiology report, sometimes not in English, while the roughly 1,300 test studies have no reports. Most training labels therefore have to be read from the reports.
 
-### 1. โมเดลของเราเอง 5 fold
-ConvNeXt-T ที่ 224 px บน cache 9 สไลซ์ต่อ series เทรนด้วย label จาก report โดยให้น้ำหนักน้อยกับช่องที่ report ไม่ได้พูดถึง
-- out-of-fold 0.873, บนเคสที่ผู้เชี่ยวชาญ label 58 เคส (gold-58) ได้ 0.882
-- ตรวจแล้วว่าเส้นทางตอนส่ง (อ่านจาก DICOM) ให้ pixel เหมือนกับ cache ตอนเทรนทุกเคสที่ตรวจ 300 เคส
-- โค้ด: `kaggle/rsna-knee-solo/`, `kaggle/rsna-knee-train-solo/`
+## Results on the public leaderboard
 
-### 2. เทรน 2.5D reader บน Kaggle T4
-นำสูตร 2.5D ConvNeXt reader ที่เผยแพร่สาธารณะมาเทรนเองบน GPU T4 ของ Kaggle ซึ่งต้องแก้หลายจุดให้รันได้ในโควต้า
-- cache ปริมาตรทั้งชุดเป็น shard แล้วอ่านตรงจาก shard (แตกไฟล์ 110 GB ลงดิสก์ทำให้ session ตาย)
-- fp16, micro-batch พร้อม gradient accumulation, ตรวจหน่วยความจำก่อนเทรน, วัดเวลาแล้วลดจำนวน epoch ถ้าไม่ทัน
-- ตรวจว่า cache ของเราให้ผลเท่ากับเส้นทางของต้นฉบับ (ต่างกันไม่เกิน 0.00015)
-- เทรน fold 3 และ 4 ได้ gold-58 0.899 และ 0.906 รวมกับ 3 fold สาธารณะเป็น 5 fold ได้ 0.913
-- ลอง ConvNeXtV2-T (ไม่ดีกว่า ช้ากว่า 2 เท่า) และ ResNet-50 (แย่กว่ามาก)
-- โค้ด: `kaggle/rsna-knee-gpjw/` (`train_gpjw.py`, `cache_cell.py`, `shards.py`, `port_check.py`, `build_*.py`)
+| Date | Submission | Public score |
+|---|---|---:|
+| 6 Oct | Public stack + 5-fold 2.5D reader (we trained folds 3 and 4 ourselves) | 0.944 |
+| 9 Oct | Same, with the reader's Effusion and Synovitis taken from our earlier model | 0.944 |
+| 9 Oct | Same as the first row, with the reader's heads retrained on our calibrated labels | 0.944 |
+| 10 Oct | One public CoAtNet model, unchanged | 0.949 |
+| 10 Oct | That model + our reader at weight 0.30 | 0.949 |
 
-### 3. วิธีเทรนเฉพาะ "หัว" ของโมเดลบน CPU
-โมเดลแบ่งเป็นตัวดูภาพ (backbone) กับหัวที่ตัดสินผล เราบันทึกสิ่งที่ backbone เห็นของทุกเคสไว้ครั้งเดียว แล้วเทรนหัวใหม่ได้ในไม่กี่นาทีโดยไม่ใช้ GPU ทำให้เทียบนโยบาย label ได้เร็วมาก
-- `feats_gpjw.py` ดึง feature, `research/head_lab.py` ทดลอง, `fit_heads.py` เทรนหัวแล้วประกอบกลับเป็น checkpoint ที่ใช้ส่งได้
-- หัวที่เทรนใหม่ด้วย label เดิมได้ผลเท่ากับ checkpoint เดิม (0.909 เทียบกับ 0.908) จึงใช้เป็นเครื่องมือเทียบได้
+**To be clear, the 0.949 comes from someone else's public model, not from a model we trained.** Our own work is described below. So far it has not moved the leaderboard score above the public baselines we started from.
 
-### 4. ข้อค้นพบเรื่อง label
-label ที่ได้จาก report กับ label ของผู้เชี่ยวชาญไม่ได้หมายถึงสิ่งเดียวกัน บน gold-58 สัดส่วนที่ผู้เชี่ยวชาญให้เป็นบวกขึ้นกับระดับความหนักแน่นของ report:
+## What we did
 
-| finding | report ไม่ฟันธง | report ปกติ | report ชัดเจน |
-|---|---|---|---|
+```mermaid
+flowchart LR
+    classDef data fill:#040814,stroke:#94a3b8,color:#e2e8f0
+    classDef ours fill:#0b1224,stroke:#22d3ee,color:#e2e8f0
+    classDef pub fill:#0b1224,stroke:#a78bfa,color:#e2e8f0,stroke-dasharray:5 3
+
+    R[Radiology reports]:::data --> L[4 public report-label tables<br/>mostly made by LLMs]:::pub
+    L --> C[Calibrate to expert meaning<br/>fit on gold-58]:::ours
+    M[MRI DICOM series]:::data --> K[Volume cache<br/>sharded for Kaggle T4]:::ours
+    K --> B[2.5D ConvNeXt-T reader<br/>public recipe, folds 3–4 ours]:::ours
+    K --> O[Own ConvNeXt-T<br/>5 folds, 9 slices, 224 px]:::ours
+    B --> F[Cached backbone features]:::ours
+    C --> H[Retrain heads on CPU<br/>in minutes]:::ours
+    F --> H
+    H --> E[Blend with public models]:::ours
+    P[Public stack and<br/>CoAtNet model]:::pub --> E
+    E --> S[submission.csv]:::data
+```
+
+Dashed boxes are public work we built on; solid boxes are ours.
+
+### 1. Our own 5-fold model
+
+A ConvNeXt-T at 224 px on a cache of 9 slices per series, trained on report labels, with low weight on findings the report does not mention.
+
+- Out-of-fold macro AUC **0.873**; on the 58 expert-labelled studies (gold-58) **0.882**.
+- We checked that the submission path (reading DICOM) gives the same pixels as the training cache for all 300 studies we tested.
+- Code: `kaggle/rsna-knee-solo/`, `kaggle/rsna-knee-train-solo/`
+
+### 2. Training the 2.5D reader on a Kaggle T4
+
+We trained a published 2.5D ConvNeXt reader recipe ourselves on Kaggle's T4 GPUs, which took several fixes to fit the quota:
+
+- The full volume set is cached as shards and read straight from them, because extracting 110 GB to disk killed the session.
+- fp16, micro-batches with gradient accumulation, a memory check before training, and fewer epochs when timing shows it would not finish.
+- Our cache gives the same results as the original pipeline (difference ≤ 0.00015).
+- Folds 3 and 4 reached gold-58 **0.899** and **0.906**. Together with the 3 public folds, the 5-fold model scores **0.913**.
+- We also tried ConvNeXtV2-T (no better and twice as slow) and ResNet-50 (much worse).
+- Code: `kaggle/rsna-knee-gpjw/` (`train_gpjw.py`, `cache_cell.py`, `shards.py`, `port_check.py`, `build_*.py`)
+
+### 3. Retraining only the model's "head" on a CPU
+
+A model has a backbone that looks at the images and a head that makes the call. We saved what the backbone sees for every study once. After that, a new head trains in a few minutes without a GPU, so different labelling policies can be compared quickly.
+
+- `feats_gpjw.py` extracts the features, `research/head_lab.py` runs experiments, and `fit_heads.py` trains heads and packs them back into a checkpoint we can submit.
+- A head retrained on the original labels matches the original checkpoint (0.909 against 0.908), so the method is a fair way to compare labelling policies.
+
+### 4. What the report labels really mean
+
+Report labels and expert labels do not mean the same thing. On gold-58, how often the expert marks a finding positive depends on how firmly the report states it:
+
+| Finding | Report hedges | Report states it | Report is definite |
+|---|---:|---:|---:|
 | ACL | 0% | 20% | 100% |
 | MCL | 0% | 70% | 100% |
 | Effusion | 48% | 89% | 100% |
 | Contusion | 22% | 46% | 100% |
 
-แต่ label ที่ใช้เทรนกันทั่วไปให้ทุกระดับเป็นบวกราว 0.9 เราจึงสร้างเป้าหมายใหม่เป็น P(ผู้เชี่ยวชาญให้บวก) โดย fit จาก gold-58 (`research/label_calibration.py`, `make_labels_calibrated.py`)
-- หัวของ reader ที่เทรนด้วยเป้าหมายใหม่: gold-58 ของ 5 fold 0.9130 → 0.9187, Effusion 0.877 → 0.924
-- ตรวจโดย fit จาก gold ครึ่งหนึ่งแล้ววัดกับอีกครึ่ง ผลยังอยู่ (+0.0095 บน 2 fold)
+The common training labels treat all three grades as about 0.9 positive. We built a new target instead: the probability that an expert would mark the finding positive, fitted on gold-58 (`research/label_calibration.py`, `make_labels_calibrated.py`).
 
-### 5. การ validate
-- gold-58, out-of-fold, paired bootstrap ทุกการเปรียบเทียบ
-- เขียนเกณฑ์ตัดสินก่อนเห็นผล แล้วทำตามเกณฑ์ (เช่น รอบ fine-tune ที่ไม่ผ่านเกณฑ์ก็ไม่ส่ง)
-- การเลือกที่ทำจาก gold-58 ตรวจซ้ำด้วยการเลือกจากครึ่งหนึ่งแล้ววัดอีกครึ่ง
-- สคริปต์: `research/gpjw_*_check.py`, `research/gold_blend_check.py`, `research/per_finding_sources.py`
+- Reader heads trained on the new target: 5-fold gold-58 **0.9130 → 0.9187**, and Effusion **0.877 → 0.924**.
+- Fitting on half of gold-58 and testing on the other half kept the gain (+0.0095 on 2 folds).
 
-### 6. ต่อยอดจากโมเดลสาธารณะตัวเดียว
-- ดึง feature ของโมเดลนั้นทั้ง 4,407 เคส (`kaggle/rsna-knee-raptor/`) แก้ปัญหาหน่วยความจำเต็มเมื่อรันกับชุดเทรนทั้งชุด
-- เทรนหัวใหม่ให้มันด้วย label ของเรา: ไม่ดีกว่าหัวเดิม (0.9219 เทียบกับ 0.915 หรือต่ำกว่า)
-- พบว่ามันอ่อนที่ Lateral OA (0.774 บน gold-58 ขณะที่ reader ของเราได้ 0.878) และเปลี่ยนหัวก็ไม่ดีขึ้น จึงทำ notebook ที่ยืมเฉพาะคอลัมน์นั้นจาก reader ของเรา (ส่งแล้ว รอคะแนน)
+### 5. Validation
 
-## สิ่งที่ลองแล้วไม่ได้ผล
+- Gold-58, out-of-fold scores, and a paired bootstrap for every comparison.
+- We wrote down the decision rule before seeing each result and followed it. For example, a fine-tuning round that missed its bar was not submitted.
+- Choices made on gold-58 were re-checked by choosing on one half and measuring on the other.
+- Scripts: `research/gpjw_*_check.py`, `research/gold_blend_check.py`, `research/per_finding_sources.py`
 
-- ผสม label กับคำทำนาย out-of-fold แบบ 50/50: ดีขึ้นกับ label จาก report แต่ไม่ดีขึ้นกับ label ผู้เชี่ยวชาญ
-- fine-tune ทั้งโมเดล 4 epoch ด้วย label ใหม่: ขยับน้อยกว่าเทรนหัวใหม่จากศูนย์
-- ใส่เคส gold ลงไปเทรนหัวด้วย: จำเคสที่เห็นได้ แต่ไม่ช่วยเคสที่ไม่เห็น
-- mirror TTA กับ reader: ได้จริงแต่เล็กมาก (+0.002) และใช้เวลาเพิ่มเท่าตัว
-- ผสม reader ของเราเข้ากับ stack หรือกับโมเดลสาธารณะตัวเดียว: gold-58 บอกว่าดีขึ้น แต่ leaderboard ไม่ขยับ ข้อสรุปคือ gold-58 ใช้ตัดสินการผสมโมเดลไม่ได้
-- ปรับน้ำหนักการผสมราย finding: เมื่อเลือกจากครึ่งหนึ่งของ gold แล้ววัดอีกครึ่ง ไม่ดีกว่าน้ำหนักเดียว
+### 6. Building on the single public model
 
-รายละเอียดและตัวเลขทุกรอบอยู่ใน `runs/LOG.md`
+- We extracted that model's features for all 4,407 studies (`kaggle/rsna-knee-raptor/`) and fixed an out-of-memory crash on the full training set.
+- New heads trained on our labels did not beat its own head (0.915 or lower, against 0.9219).
+- It is weak on lateral OA (0.774 on gold-58, where our reader gets 0.878), and changing its head did not help. We built a notebook that takes only that column from our reader.
 
-## โครงสร้าง
+## How LLMs were used, and how we checked them
 
+No code in this repo calls an LLM. The labels we trained on started from four public report-label tables, and the competition host had confirmed on the forum that using LLM APIs to read the reports was allowed. At least three of the four tables were produced by LLMs: `llm_labels_v4_blend`, `labels_llm_gpt56sol` and `qwen_knee_weak_labels`. `make_labels_v0.py` averages the four tables into soft targets and scores each table against gold-58.
+
+We did not take those labels at face value. The table in section 4 compares them with expert labels, and it shows that a report's wording does not map to the expert's call in a fixed way. The calibrated target corrects for that, and it improved gold-58, mostly on effusion.
+
+## What did not work
+
+- Mixing labels 50/50 with out-of-fold predictions: better against report labels, but not against expert labels.
+- Fine-tuning the whole model for 4 epochs on the new labels: it moved less than training a new head from scratch.
+- Adding gold studies to head training: the model memorised the studies it saw, but unseen studies did not improve.
+- Mirror test-time augmentation on the reader: a real but tiny gain (+0.002) for twice the runtime.
+- Blending our reader into the public stack or the single public model: gold-58 said it helped, the leaderboard did not move. **Gold-58 cannot be used to decide blends.**
+- Per-finding blend weights: chosen on one half of gold-58 and tested on the other, they were no better than a single weight.
+
+Every round, with settings, validation, runtime and score, is in [`runs/LOG.md`](runs/LOG.md).
+
+## Repository layout
+
+```text
+kaggle/rsna-knee-gpjw/        Reader training on T4, feature extraction, head training, submission notebook builder
+kaggle/rsna-knee-raptor/      Features and head experiments for the single public model, per-finding blend
+kaggle/rsna-knee-solo/        Our own model and its submission path
+kaggle/rsna-knee-train-solo/  Training for our own model
+kaggle/rsna-knee-base-probe/  Runs the submission pipeline on the gold studies to measure it
+kaggle/rsna-knee-m448-blend/  Tried blending another public reader into the 0.943 pipeline (4 Oct, scored 0.942, dropped)
+kaggle/push_retry.sh          Re-pushes a kernel until the session really starts
+kaggle/watch_jobs.py          Terminal view of job and submission status
+research/                     Label calibration, head experiments, validation scripts
+runs/LOG.md                   Every run: settings, validation, timing, score
+docs/                         Validation report (5 Oct) and research notes (9 Oct), in Thai
 ```
-kaggle/rsna-knee-gpjw/        เทรน reader บน T4, ดึง feature, เทรนหัว, ประกอบ notebook สำหรับส่ง
-kaggle/rsna-knee-raptor/      ดึง feature และทดลองหัวของโมเดลสาธารณะตัวเดียว, notebook ผสมราย finding
-kaggle/rsna-knee-solo/        โมเดลของเราเอง: ตัวโมเดลและเส้นทางตอนส่ง
-kaggle/rsna-knee-train-solo/  เทรนโมเดลของเราเอง
-kaggle/rsna-knee-base-probe/  รัน pipeline สำหรับส่งบนเคส gold เพื่อวัดผล
-kaggle/rsna-knee-m448-blend/  ลองผสม reader สาธารณะอีกตัวเข้า pipeline 0.943 (4 ต.ค., ได้ 0.942 จึงเลิก)
-kaggle/push_retry.sh          push kernel ซ้ำจนกว่า session จะเริ่มจริง
-kaggle/watch_jobs.py          หน้าดูสถานะงานและ submission ใน terminal
-.vscode/tasks.json            เปิดโฟลเดอร์ใน VS Code แล้วหน้าดูสถานะงานขึ้นใน Terminal เอง
-research/                     calibration ของ label, การทดลองหัว, สคริปต์ validate
-runs/LOG.md                   บันทึกทุกรอบ: ตั้งค่า, ผล validate, เวลา, คะแนน
-docs/                         รายงาน validate (5 ต.ค.) และสรุปงานวิจัยที่เกี่ยวข้อง (9 ต.ค.)
-```
 
-## วิธีรัน
+## Run it
 
-สคริปต์ `build_*.py` สร้างโฟลเดอร์ kernel ของ Kaggle จากไฟล์ในนี้ แล้ว push ด้วย Kaggle CLI ตัวอย่าง:
+The `build_*.py` scripts build Kaggle kernel folders from these files, which are then pushed with the Kaggle CLI:
 
 ```bash
 python kaggle/rsna-knee-gpjw/build_train.py --user <kaggle-user> --suffix r1 --job ctrl,3,auto,256
 bash kaggle/push_retry.sh kaggle/rsna-knee-gpjw-train-r1 NvidiaTeslaT4 6
 ```
 
-ทดสอบในเครื่องโดยไม่ต้องมี GPU หรือข้อมูลจริง (ใช้ DICOM สังเคราะห์):
+Local smoke tests on synthetic DICOMs, with no GPU or real data:
 
 ```bash
 python kaggle/rsna-knee-gpjw/smoke_gpjw.py
 python kaggle/rsna-knee-raptor/smoke_feats.py
 ```
 
-ต้องการ Python 3.12, torch, timm, pydicom, pandas, scikit-learn, scipy, opencv-python-headless
+Requires Python 3.12, torch, timm, pydicom, pandas, scikit-learn, scipy and opencv-python-headless.
 
-สิ่งที่ไม่ได้อยู่ใน repo นี้และต้องเตรียมเอง: ข้อมูลการแข่งขัน, ตาราง label ราย study, น้ำหนักโมเดล และสำเนา notebook สาธารณะที่สคริปต์ `build_*` อ่าน (วางไว้ที่ `research/public_notebooks/`)
+Not in this repo, and needed to run for real: the competition data, the per-study label tables, the model weights, and copies of the public notebooks that the `build_*` scripts read (placed in `research/public_notebooks/`).
 
-## งานสาธารณะที่ใช้ต่อยอด
+## Public work we built on
 
-- inference stack สาธารณะที่ได้ 0.943 และ notebook "Stack + 2.5D ConvNeXt MIL" (0.944)
-- สูตรและ checkpoint ของ 2.5D ConvNeXt reader โดย `goodpjw2008`
-- โมเดล CoAtNet ตัวเดียวและ notebook 0.949 โดย `nartaa` ซึ่งผู้เขียนเทรนโดยใช้ข้อมูลภายนอก OAI ร่วมด้วย เงื่อนไขการใช้อยู่ในหน้า dataset ของผู้เขียน
-- ตาราง label จาก report ที่เผยแพร่สาธารณะ (`pilkwang`, `stevenleehans` และชุดอื่นที่ระบุใน `make_labels_v0.py`)
-- โค้ด preprocessing จาก baseline ของ `pilkwang` (Apache-2.0) ที่เส้นทางของโมเดลเราเองเรียกใช้
+- The public inference stack that scores 0.943, and the notebook "Stack + 2.5D ConvNeXt MIL" (0.944)
+- The 2.5D ConvNeXt reader recipe and checkpoints by `goodpjw2008`
+- The single CoAtNet model and its 0.949 notebook by `nartaa`, trained by its author with the external OAI data as well; terms of use are on the author's dataset page
+- Public report-label tables (`pilkwang`, `stevenleehans` and the others listed in `make_labels_v0.py`)
+- Preprocessing code from `pilkwang`'s baseline (Apache-2.0), called by our own model's pipeline
